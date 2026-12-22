@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
@@ -43,7 +43,20 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
-          bundler-cache: true
+          bundler-cache: false
+
+      - name: Install locked Ruby dependencies
+        shell: bash
+        env:
+          BUNDLE_FROZEN: 'true'
+        run: |
+          log=$(mktemp)
+          if ! bundle install 2>&1 | tee "$log"; then
+            grep -Ei 'An error occurred while installing|Could not find|Gem::[A-Z]|Failed to build gem native extension|requires ruby|Your bundle only supports|Resolving dependencies|not supported|failed with' "$log" | tail -n 6 | while IFS= read -r line; do
+              printf '::error title=Bundler::%s\n' "$line"
+            done
+            exit 1
+          fi
 
       - name: Build site
         run: bundle exec jekyll b -d "_site${{ steps.pages.outputs.base_path }}"
